@@ -26,42 +26,27 @@ jobs:
       - name: Lint shell scripts
         uses: docker://ghcr.io/ponylang/shared-docker-ci-shellcheck:20260810
 
-  cargo-checks:
-    name: Cargo checks
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6.0.2
-      - name: setup rust toolchain
-        run: rustup show
-      - name: install rust toolchain components
-        run: rustup component add rustfmt clippy
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-      - name: Clippy
-        run: cargo clippy --all
-      - name: Cargo test
-        run: cargo test --all -- --nocapture
-
-  test-web:
-    name: Test browser requests
-    runs-on: ubuntu-latest
+  pony:
+    name: Build and test the playground
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6.0.2
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
-      - run: node --test tests/web.test.js
-
-  integration-tests:
-    name: Integration tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6.0.2
-      - name: setup rust toolchain
-        run: rustup show
-      - name: build docker image
-        run: docker build docker -t ponylang-playpen
-      - name: Integration tests
+      - name: Install tools
         run: |
-          cargo test --lib -- --ignored --nocapture --test-threads=1
-          cargo test --test api -- --ignored --nocapture --test-threads=1
+          sudo apt-get update
+          sudo apt-get install -y python3-pygments libssl-dev
+          curl -fsSL https://raw.githubusercontent.com/ponylang/ponyup/latest-release/ponyup-init.sh -o "$RUNNER_TEMP/ponyup-init.sh"
+          sh "$RUNNER_TEMP/ponyup-init.sh"
+          echo "$HOME/.local/share/ponyup/bin" >> "$GITHUB_PATH"
+      - name: Fetch dependencies
+        run: |
+          ponyup update ponyc nightly 20261223
+          ponyup update corral release
+          corral fetch
+      - run: make test
+      - run: docker build docker -t ponylang-playpen
+      - run: make integration

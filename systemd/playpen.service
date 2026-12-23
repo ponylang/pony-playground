@@ -1,10 +1,12 @@
 [Unit]
 Description=Pony Playpen
-After=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
 
 [Service]
 Type=simple
-ExecStart=/opt/pony-playpen/target/release/playpen
+EnvironmentFile=-/etc/pony-playpen.env
+ExecStart=/opt/pony-playpen/build/playpen
 WorkingDirectory=/opt/pony-playpen
 Restart=on-failure
 ProtectSystem=full
