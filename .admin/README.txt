@@ -12,7 +12,6 @@ and install the new service unit. Run systemctl daemon-reload before restart.
 Updating the playground
 # cd /opt/pony-playpen
 # git pull
-# corral fetch
 # make build
 # systemctl restart playpen.service
 

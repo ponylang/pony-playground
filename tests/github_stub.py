@@ -33,7 +33,7 @@ class Handler(BaseHTTPRequestHandler):
     do_POST = do_PATCH = handle_gist
 
 
-def start_github(case, root, env):
+def make_certificate(root):
     key = root / 'key.pem'
     cert = root / 'cert.pem'
     subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048',
@@ -41,7 +41,11 @@ def start_github(case, root, env):
                     '-addext', 'subjectAltName=DNS:localhost',
                     '-keyout', key, '-out', cert], check=True,
                    capture_output=True, timeout=10)
-    env['SSL_CERT_FILE'] = str(cert)
+    return cert, key
+
+
+def start_github(case, root):
+    cert, key = make_certificate(root)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(cert, key)
     server = ThreadingHTTPServer(('127.0.0.1', 18443), Handler)

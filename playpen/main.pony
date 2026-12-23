@@ -1,6 +1,7 @@
 use @access[I32](path: Pointer[U8] tag, mode: I32)
 use "../capture"
 use "net"
+use "files"
 use "github_rest_api/request"
 
 actor Main
@@ -13,7 +14,24 @@ actor Main
     end
     try
       let github = MakeGitHubToken(token) as GitHubToken
-      let creds = Credentials(TCPConnectAuth(env.root), github)
+      let context =
+        ifdef "test_github" then
+          try
+            let cert = FilePath(FileAuth(env.root), "cert.pem")
+            recover val
+              SSLContext
+                .> set_client_verify(true)
+                .> set_authority(cert)?
+            end
+          else
+            env.err.print("Cannot load the test certificate.")
+            env.exitcode(1)
+            return
+          end
+        else
+          None
+        end
+      let creds = Credentials(TCPConnectAuth(env.root), github, context)
       let tools = _Tools(env, path)
       tools.highlight(
         ["pygmentize"; "-V"],

@@ -11,9 +11,8 @@ Run these commands from the checkout at `/opt/pony-playpen`.
 ```bash
 sudo apt-get update
 sudo apt-get install build-essential libssl-dev python3 python3-pygments git ca-certificates
-ponyup update ponyc nightly 20261223
+ponyup update ponyc nightly
 ponyup update corral release
-corral fetch
 make build
 docker build docker --pull -t ponylang-playpen
 ```
@@ -47,7 +46,7 @@ sudo journalctl -u playpen
 ```
 
 Verify that `readlink` shows `/opt/pony-playpen/build/playpen`. Update any
-external deployment script to run `corral fetch` and `make build`.
+external deployment script to run `make build`.
 
 ## Configure the reverse proxy
 

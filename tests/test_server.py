@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import time
 import unittest
-from github_stub import start_github
+from github_stub import make_certificate, start_github
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = os.getenv('PLAYPEN', str(ROOT / 'build/test/playpen'))
@@ -39,7 +39,7 @@ class Server(unittest.TestCase):
             dest.chmod(0o755)
         cls.env = dict(os.environ, PATH=f"{tmp.name}:/usr/bin:/bin",
                        GITHUB_TOKEN='test-token', DOCKER_CONTEXT='test-context')
-        cls.github = start_github(cls, cls.root, cls.env)
+        cls.github = start_github(cls, cls.root)
         with socket.socket() as probe:
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind(('127.0.0.1', 8000))
@@ -207,15 +207,19 @@ class Server(unittest.TestCase):
         self.assertEqual(self.calls(), [])
 
     def test_startup(self):
+        with tempfile.TemporaryDirectory() as missing:
+            result = subprocess.run([SERVER], cwd=missing, env=self.env, capture_output=True, timeout=5)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"Cannot load the test certificate", result.stderr)
         env = self.env.copy()
         del env['GITHUB_TOKEN']
-        result = subprocess.run([SERVER], env=env, capture_output=True, timeout=5)
+        result = subprocess.run([SERVER], cwd=self.root, env=env, capture_output=True, timeout=5)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b'GITHUB_TOKEN', result.stderr)
         marker = self.root / 'broken'
         marker.touch()
         self.addCleanup(marker.unlink)
-        result = subprocess.run([SERVER], env=self.env, capture_output=True, timeout=5)
+        result = subprocess.run([SERVER], cwd=self.root, env=self.env, capture_output=True, timeout=5)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b'pygmentize', result.stderr)
         self.assertEqual(self.calls(), [['pygmentize', '-V']])
@@ -352,3 +356,18 @@ class Server(unittest.TestCase):
             self.assertEqual(request('/evaluate.json', dict(code='42'), mime=mime)[0], 200)
         self.assertEqual(request('/evaluate.json', dict(code='42'),
                                  mime='application/a/b+json')[0], 415)
+
+    def test_untrusted_certificate(self):
+        self.github.calls.clear()
+        self.github.fail = None
+        context = self.github.socket.context
+        with tempfile.TemporaryDirectory() as other:
+            cert, key = make_certificate(Path(other))
+            context.load_cert_chain(cert, key)
+            try:
+                status, _, _ = request('/gist.json', dict(code='42', branch='release',
+                    base_url='https://playground.ponylang.io'))
+                self.assertEqual(status, 500)
+                self.assertEqual(self.github.calls, [])
+            finally:
+                context.load_cert_chain(self.root / 'cert.pem', self.root / 'key.pem')

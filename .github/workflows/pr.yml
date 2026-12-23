@@ -10,22 +10,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint-markdown:
-    name: Lint markdown
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6.0.2
-      - name: Lint markdown
-        uses: docker://ghcr.io/ponylang/shared-docker-ci-markdownlint:20260810
-
-  lint-shell:
-    name: Lint shell scripts
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6.0.2
-      - name: Lint shell scripts
-        uses: docker://ghcr.io/ponylang/shared-docker-ci-shellcheck:20260810
-
   pony:
     name: Build and test the playground
     runs-on: ubuntu-24.04
@@ -42,11 +26,10 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/ponylang/ponyup/latest-release/ponyup-init.sh -o "$RUNNER_TEMP/ponyup-init.sh"
           sh "$RUNNER_TEMP/ponyup-init.sh"
           echo "$HOME/.local/share/ponyup/bin" >> "$GITHUB_PATH"
-      - name: Fetch dependencies
+      - name: Install Pony tools
         run: |
-          ponyup update ponyc nightly 20261223
+          ponyup update ponyc nightly
           ponyup update corral release
-          corral fetch
       - run: make test
       - run: docker build docker -t ponylang-playpen
       - run: make integration

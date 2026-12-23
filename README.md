@@ -16,9 +16,8 @@ Install Docker, Python 3, Pygments, Make, OpenSSL 3 development files and
 [ponyup](https://github.com/ponylang/ponyup). Run these commands on Linux.
 
 ```bash
-ponyup update ponyc nightly 20261223
+ponyup update ponyc nightly
 ponyup update corral release
-corral fetch
 make build
 docker build docker -t ponylang-playpen
 GITHUB_TOKEN=local-test build/playpen
@@ -34,6 +33,7 @@ See [the installation guide](INSTALL.md) to run the server as a service.
 
 Stop the local server first. The tests use loopback ports 8000 and 18443.
 
+* Run `make lint` to check the Pony source with `pony-lint`.
 * Run `make test` with Node.js and the OpenSSL CLI installed. The test build
   uses a local HTTPS server for Gists and test programs for Docker and Pygments.
 * Run `make integration` after you build the sandbox image. This runs the
