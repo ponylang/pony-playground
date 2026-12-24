@@ -1,22 +1,16 @@
 Pony Playground
 ---------------
 
-Useful commands, these require sudo first:
+Run these commands as root. Use playground.service on the original host
+and playpen.service on a new installation. See INSTALL.md for setup and
+recovery.
 
-Restarting the playground
-# systemctl restart playpen.service
+Restart the original service
+# systemctl restart playground.service
 
-Before the first update from Rust, follow INSTALL.md to configure the token
-and install the new service unit. Run systemctl daemon-reload before restart.
+Build and deploy main with the current release
+# bash /root/update-playground.bash
 
-Updating the playground
-# cd /opt/pony-playpen
-# git pull
-# make build
-# systemctl restart playpen.service
-
-Showing logs
-# journalctl -ru playpen.service
-
-
----------------
+Show logs
+# journalctl -ru playground-upgrade.service
+# journalctl -ru playground.service
