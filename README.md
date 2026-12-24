@@ -34,7 +34,8 @@ See [the installation guide](INSTALL.md) to run the server as a service.
 Stop the local server first. The tests use loopback ports 8000 and 18443.
 
 * Run `make lint` to check the Pony source with `pony-lint`.
-* Run `make test` with Node.js and the OpenSSL CLI installed. The test build
+* Run `make test` with Python 3.11 or later, Git, Bash, Node.js and the OpenSSL CLI. The test build
   uses a local HTTPS server for Gists and test programs for Docker and Pygments.
+  The upgrade tests use a local Git repository and simulate service changes.
 * Run `make integration` after you build the sandbox image. This runs the
   production server with Docker and Pygments.

@@ -38,6 +38,8 @@ jobs:
       image: ghcr.io/ponylang/shared-docker-ci-standard-builder-with-libressl-4.3.3:nightly
     steps:
       - uses: actions/checkout@v6.0.2
+      - name: Build the production server
+        run: make build ssl=libressl
       - name: Test
         run: make test-server ssl=libressl config=debug
       - name: Send alert on failure
