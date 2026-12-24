@@ -1,0 +1,7 @@
+{
+  "packages": ["playpen", "capture", "utf8"],
+  "deps": [
+    {"locator": "github.com/ponylang/stallion.git", "version": "c6365a2c55ca01756d903fda520ddb5c1df7fdfb"},
+    {"locator": "github.com/ponylang/github_rest_api.git", "version": "0f440f19db9d122ea1bc7817cc45facb3c176e6a"}
+  ]
+}

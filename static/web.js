@@ -61,7 +61,7 @@
      * @param {HTMLButtonElement} button 
      * @param {String} message 
      * @param {HTMLDivElement} result 
-     * @returns {void}
+     * @returns {Promise<void>}
      */
     async function send(path, data, callback, button, message, result) {
         let response, json;
@@ -165,10 +165,10 @@
      * @param {HTMLDivElement} result 
      * @param {String} code 
      * @param {HTMLButtonElement} button 
-     * @return {void}
+     * @return {Promise<void>}
      */
     function evaluate(result, code, button) {
-        send("/evaluate.json", {
+        return send("/evaluate.json", {
             code: code,
             separate_output: true,
             color: true,
@@ -199,16 +199,15 @@
 
                 samp = document.createElement("samp");
                 samp.className = "output-stdout";
-                pre.classList.add("output");
                 samp.innerHTML = formatCompilerOutput(object.stdout);
                 pre = document.createElement("pre");
+                pre.classList.add("output");
                 pre.appendChild(samp);
                 result.appendChild(pre);
             }
             if (object.stderr) {
                 h = document.createElement("span");
                 h.className = "output-header";
-                pre.classList.add("output");
                 h.textContent = "Standard Error";
                 result.appendChild(h);
 
@@ -263,32 +262,30 @@
     /**
      * Creates a gist for the current code via `send()` and
      * displays both the gist link and playground permalink in `#result`
-     * @param {'asm'|'llvm-ir'} emit
-     * @param {HTMLDivElement} result 
-     * @param {String} code 
-     * @param {HTMLButtonElement} button 
-     * @return {void}
+     * @param {HTMLDivElement} result
+     * @param {String} code
+     * @param {HTMLButtonElement} button
+     * @return {Promise<void>}
      */
     function shareGist(result, code, button) {
-        send("/gist.json", {
+        return send("/gist.json", {
             code: code,
             base_url: PLAYPEN_URL,
             branch: branch,
         }, function (response) {
-            const gist_id = response.gist_id;
-            const gist_url = response.gist_url;
-
-            const play_url = PLAYPEN_URL + "/?gist=" + encodeURIComponent(gist_id);
-
-            if (branch !== "release") {
-                play_url += "&branch=" + branch;
+            const links = document.createDocumentFragment();
+            for (const [url, label] of [
+                [response.play_url, "Permalink to the playground"],
+                [response.gist_url, "Direct link to the gist"],
+            ]) {
+                const paragraph = document.createElement("p");
+                const link = document.createElement("a");
+                link.href = url;
+                link.textContent = label;
+                paragraph.appendChild(link);
+                links.appendChild(paragraph);
             }
-
-            set_result(
-                result,
-                "<p><a href=" + play_url + ">Permalink to the playground</a></p>" +
-                "<p><a href=" + gist_url + ">Direct link to the gist</a></p>"
-            );
+            set_result(result, links);
         }, button, "Creating Gist…", result);
     }
 
@@ -423,7 +420,7 @@
     /**
      * Sets the content of `#result` and resizes the editor
      * @param {HTMLDivElement} result 
-     * @param {undefined|string|HTMLElement} contents 
+     * @param {undefined|string|HTMLElement|DocumentFragment} contents
      * @returns {void}
      */
     function set_result(result, contents) {

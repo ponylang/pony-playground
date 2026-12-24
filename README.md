@@ -1,45 +1,40 @@
 # Pony Playground
 
-A web interface for running Pony code.
+The playground runs Pony programs in Docker containers. It can also show
+assembly and LLVM IR or share a program as a public GitHub Gist.
 
-Compilation and evaluation each allow up to 8 MiB of combined stdout and stderr, including compiler diagnostics. Exceeding this limit stops the sandbox and returns an output-limit error.
+The server gives each sandbox 20 seconds and 8 MiB of combined stdout and
+stderr. Compiler diagnostics count toward the limit. If the sandbox exceeds
+the 8 MiB output limit, the server stops it and returns an output-limit error.
 
-Heavily based upon the [rust playpen](https://github.com/rust-lang/rust-playpen).
+The original playground used the [Rust playpen](https://github.com/rust-lang/rust-playpen)
+as a starting point.
 
-## Installation
+## Run locally
 
-See [INSTALL.md](INSTALL.md) for installation instructions for a real box.
-
-## Running your own Pony-Playpen locally
-
-### System Requirements
-
-* Docker
-* Rust (E.g. install via [Rustup](rustup.rs))
-
-### Running the web server
-
-First, create the Docker image that playpen will use:
+Install Docker, Python 3, Pygments, Make, OpenSSL 3 development files and
+[ponyup](https://github.com/ponylang/ponyup). Run these commands on Linux.
 
 ```bash
+ponyup update ponyc nightly
+ponyup update corral release
+make build
 docker build docker -t ponylang-playpen
+GITHUB_TOKEN=local-test build/playpen
 ```
 
-Get a github personal access token. Only the `gist` scope needs to be selected.
-Put it into the `GITHUB_TOKEN` environment variable.
+Open [the local playground](http://127.0.0.1:8000). The placeholder token
+lets you compile and run code. To share code, set `GITHUB_TOKEN` to a GitHub
+personal access token with the `gist` scope.
 
-```text
- export GITHUB_TOKEN="..."
-```
+See [the installation guide](INSTALL.md) to run the server as a service.
 
-It will be used for creating gists with the playgrounds contents.
-If you want to test without a valid token, really all you need to do
-is to set the variable to some gibberish.
+## Test
 
-Next, spin up the server.
+Stop the local server first. The tests use loopback ports 8000 and 18443.
 
-```bash
-cargo run --bin playpen
-```
-
-You should now be able to browse [localhost on port 8000](http://127.0.0.1:8000) and play.
+* Run `make lint` to check the Pony source with `pony-lint`.
+* Run `make test` with Node.js and the OpenSSL CLI installed. The test build
+  uses a local HTTPS server for Gists and test programs for Docker and Pygments.
+* Run `make integration` after you build the sandbox image. This runs the
+  production server with Docker and Pygments.

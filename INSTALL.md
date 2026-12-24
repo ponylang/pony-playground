@@ -1,169 +1,86 @@
-# Setup playground server
+# Install the playground on Ubuntu 24.04
 
-## From Ubuntu 18.04
+Install [Docker Engine](https://docs.docker.com/engine/install/ubuntu/)
+and [ponyup](https://github.com/ponylang/ponyup). The account that runs
+the service needs access to the Docker daemon.
+
+## Build the server and sandbox
+
+Run these commands from the checkout at `/opt/pony-playpen`.
 
 ```bash
-# let's update first
 sudo apt-get update
-
-# allow packages to be installed over https
-sudo apt-get install \
-    apt-transport-https \
-    ca-certificates \
-    curl \
-    gnupg \
-    lsb-release \
-    gnupg-agent \
-    software-properties-common \
-    libssl-dev \
-    pkg-config \
-    build-essential \
-    python-pip
-
-sudo pip install pygments
+sudo apt-get install build-essential libssl-dev python3 python3-pygments git ca-certificates
+ponyup update ponyc nightly
+ponyup update corral release
+make build
+docker build docker --pull -t ponylang-playpen
 ```
 
-### Install Docker
+## Configure the service
 
-See the [Docker installation directions](https://docs.docker.com/engine/install/ubuntu/).
-
-It boils down to:
-
-```bash
-# cleanup old stuff
-sudo apt-get remove docker docker-engine docker.io containerd runc
-
-# add Docker GPG key
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
-
-# add docker stable repository
-echo \
-  "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu \
-  $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-# update to get latest package listings after adding Docker repository
-sudo apt-get update
-
-# install latest Docker
-sudo apt-get install -y docker-ce docker-ce-cli containerd.io
-```
-
-### Webserver setup
-
-```bash
-add-apt-repository ppa:certbot/certbot
-apt-get update
-apt-get install -y nginx python-certbot-nginx
-```
-
-Create /etc/nginx/sites-enabled/playground.ponylang.io.conf
+Create a GitHub personal access token with the `gist` scope. Store it in
+`/etc/pony-playpen.env` as a single line. Give only root read and write
+access to this file.
 
 ```text
-server {
-    listen 80 default_server;
-    listen [::]:80 default_server;
-    root /var/www/html;
-    server_name playground.ponylang.io;
+GITHUB_TOKEN=replace-with-your-token
+```
 
+If you upgrade from Rust, use `systemctl status playground playpen` to
+identify the old service. If you used `playground.service`, remove the
+`systemctl restart playground` entry from root's crontab. Then run
+`sudo systemctl disable --now playground.service` to free port 8000.
+If you already use `playpen.service`, the following commands replace its
+unit and restart it.
+
+Install the service unit and start the server.
+
+```bash
+sudo install -m 644 systemd/playpen.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable playpen
+sudo systemctl restart playpen
+sudo readlink -f "/proc/$(systemctl show -p MainPID --value playpen)/exe"
+sudo journalctl -u playpen
+```
+
+Verify that `readlink` shows `/opt/pony-playpen/build/playpen`. Update any
+external deployment script to run `make build`.
+
+## Configure the reverse proxy
+
+If nginx already serves the playground, keep the existing site link and
+TLS configuration. Set `client_max_body_size 2m;` in the active server
+block. Run `sudo nginx -t && sudo systemctl reload nginx`. Skip the rest
+of this section.
+
+For a new installation, install nginx and Certbot.
+
+```bash
+sudo apt-get install nginx python3-certbot-nginx
+```
+
+Save the following configuration in
+`/etc/nginx/sites-available/playground.ponylang.io.conf`. Replace the domain
+with your domain. The server listens on the loopback interface.
+
+```nginx
+server {
+    listen 80;
+    listen [::]:80;
+    server_name playground.ponylang.io;
+    client_max_body_size 2m;
     location / {
-      proxy_pass      http://127.0.0.1:8000;
+        proxy_pass http://127.0.0.1:8000;
     }
 }
 ```
 
-```bash
-rm /etc/nginx/sites-enabled/default
-ln -sf /etc/nginx/sites-available/playground.ponylang.io.conf /etc/nginx/sites-enabled/playground.ponylang.io.conf
-
-nginx -t && nginx -s reload
-```
-
-### SSL setup
+Enable the site and request a certificate for your domain.
 
 ```bash
-certbot --nginx -d playground.ponylang.io -m ponylang.main@gmail.com
+sudo ln -s /etc/nginx/sites-available/playground.ponylang.io.conf /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d playground.ponylang.io
 ```
-
-crontab -e
-
-```text
-0 12 * * * /usr/bin/certbot renew --quiet
-05 12 * * * systemctl restart playground
-```
-
-### Start docker
-
-```bash
-systemctl enable docker
-systemctl start docker
-```
-
-### Install rust
-
-```bash
-curl https://sh.rustup.rs | sh
-```
-
-select `1` from prompt
-
-
-As this file might be outdated, make sure the version here corresponds to the version listed in the `rust-toolchain.toml` file of this repo.
-
-```bash
-source /root/.profile
-rustup install 1.72.1
-rustup default 1.72.1
-```
-
-### Build playground image
-
-```bash
-git clone https://github.com/ponylang/pony-playground.git
-cd pony-playground
-docker build docker --pull -t ponylang-playpen
-```
-
-### Set up gist access
-
-Create a personal access token with gist access.
-install in GITHUB_TOKEN environment variable e.g. to `$HOME/.profile` for manual testing.
-
-Should ONLY be the token, not "user:token"
-
-### Build it
-
-```bash
-cargo build --release --bin playpen
-```
-
-### Create Systemd Unit
-
-Put the following in the file `/etc/systemd/system/playground.service`, put in the generated GITHUB_TOKEN from above:
-
-```text
-[Unit]
-Description=Pony Playground Systemd Service Unit
-Requires=docker.service
-After=network.target
-
-[Service]
-Environment="GITHUB_TOKEN=..."
-Environment="RUST_LOG=info"
-ExecStart=/root/pony-playground/target/release/playpen
-
-[Install]
-WantedBy=multi-user.target
-```
-
-### Enable and Run it
-
-```bash
-systemctl enable playground
-systemctl start playground
-```
-
-STDOUT and STDERR both go the journal. If you want to investigate logs, use:
-
-```bashP
-journalctl -u playground ...
-```
-

@@ -1,3 +1,9 @@
 target
 playbot.toml
 ace
+
+/build/
+/_corral/
+/playpen/assets.pony
+__pycache__/
+/_repos/
